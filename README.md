@@ -28,10 +28,13 @@ Then open a table:
 
 Nothing is uploaded: the browser reads the files on your computer.
 
-PPUC is switched on by the table's own settings file beside the `.vpx` (`<table>.ini`), with
-`[Plugin.PPUC]` `Enable = 1`, as a PPUC table normally ships. If yours does not, add it, and
-`[Plugin.PUP]`, `[Plugin.AltSound]` and `[Plugin.B2S]` as the table needs, through **Edit
-settings (VPinballX.ini)**, which is there after a table has started once.
+PPUC is on, like VPX's own B2S, PUP and AltSound. To switch it off, put `Enable = 0` under
+`[Plugin.PPUC]` in the table's `<table>.ini` or in **Edit settings (VPinballX.ini)**, which is
+there after a table has started once.
+
+**Playing.** The table starts in attract mode. Keys as in VPX: **5** inserts a coin, **1**
+starts a game, **Left/Right Shift** are the flippers, **Enter** launches the ball, **Esc** leaves
+the table, **F12** opens VPX's in-game menu.
 
 **Saving.** Chrome and Edge write high scores, NVRAM and table settings back into the table
 folder you opened. **Firefox** and Safari cannot write to a folder: they read it through a
