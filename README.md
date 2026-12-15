@@ -20,7 +20,8 @@ web version.
 ### Browsers
 
 - **Chrome and Edge** play and save into the table folder.
-- **Firefox** (version 134 or newer) plays too, but saves as downloads (see *Saving*).
+- **Firefox** (version 134 or newer; played with Firefox 162) plays the same tables, with
+  scoreboard, PUP videos and sound, but saves as downloads (see *Saving*).
 - **Safari** is not tested.
 
 The page needs a 64-bit WebAssembly build and threads, so older browsers do not start it.
