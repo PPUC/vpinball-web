@@ -1,5 +1,7 @@
 # Visual Pinball X in the browser, with PPUC
 
+**Play it: <https://ppuc.github.io/vpinball-web/>**
+
 [Visual Pinball X](https://github.com/vpinball/vpinball) runs in a web browser: the vpinball
 project builds a WebAssembly version of it and publishes it on GitHub Pages. This repository
 does the same, with the plugin of [PPUC](https://github.com/PPUC/ppuc) (Pinball Power-Up
@@ -15,34 +17,86 @@ web version.
 
 ## Playing
 
-Open the page (`https://ppuc.github.io/vpinball-web/` once deployed) in **Chrome or Edge**.
-The first start downloads about 70 MB and reloads the page once; that reload switches on what
-the page needs for threads. Later starts come from the browser's cache.
+### Browsers
 
-Then open a table:
+- **Chrome and Edge** play and save into the table folder.
+- **Firefox** (version 134 or newer) plays too, but saves as downloads (see *Saving*).
+- **Safari** is not tested.
 
-- **Open table folder** and pick the folder of the table: the `.vpx` with everything the author
-  publishes beside it, for a PPUC table its `ppuc` folder and `<table>.ppuc.yaml`, and its
-  `pupvideos`, `altsound` or `pinmame` folders if it has them.
-- Or **Open table file** with a `.vpx`, or a `.vpxz` or `.zip` of the whole table folder.
+The page needs a 64-bit WebAssembly build and threads, so older browsers do not start it.
 
-Nothing is uploaded: the browser reads the files on your computer.
+### The first start
+
+Open <https://ppuc.github.io/vpinball-web/>.
+
+- **Download:** about 70 MB the first time. Later starts come from the browser's cache.
+- **One automatic reload:** the page reloads itself once on the first visit. That reload
+  switches on what the page needs for threads (cross-origin isolation, added by its service
+  worker). This is expected.
+
+### After an update: reload by hand
+
+The service worker keeps the page's files in the browser's cache. When a new version has been
+deployed, a normal reload can still start the old one.
+
+- **Reload past the cache:** **Shift+Cmd+R** on macOS, **Shift+Ctrl+R** on Windows and Linux.
+- **Still the old version:** remove the site's data (the padlock in the address bar → *Clear
+  cookies and site data* in Firefox, *Site settings → Delete data* in Chrome), then open the
+  page again. VPX's settings are reset with it.
+
+`build.json` beside the page names the vpinball and ppuc revisions it was built from:
+<https://ppuc.github.io/vpinball-web/build.json>.
+
+### Opening a table
+
+No table is included. Tables and their media belong to their authors.
+
+- **Open table folder:** pick the folder of the table. That is the `.vpx` with everything the
+  author publishes beside it:
+  - for a PPUC table its `ppuc` folder, `<table>.ppuc.yaml` and `<table>.ini`;
+  - its `.directb2s`;
+  - its `pupvideos`, `altsound` or `pinmame` folders, if it has them.
+- **Open table file:** a `.vpx`, or a `.vpxz` or `.zip` of the whole table folder.
+- **Drag and drop:** a folder or a file onto the page does the same.
+
+Nothing is uploaded: the browser reads the files on your computer. It holds them in memory
+while the table runs, PUP videos included, so a table with many videos needs a lot of free
+memory.
+
+### Playing a game
+
+The table starts in attract mode. Keys as in VPX:
+
+- **5** inserts a coin, **1** starts a game.
+- **Left and Right Shift** are the flippers, **Enter** launches the ball.
+- **F12** opens VPX's in-game menu, **Esc** leaves the table.
 
 PPUC is on, like VPX's own B2S, PUP and AltSound. To switch it off, put `Enable = 0` under
 `[Plugin.PPUC]` in the table's `<table>.ini` or in **Edit settings (VPinballX.ini)**, which is
 there after a table has started once.
 
-**Playing.** The table starts in attract mode. Keys as in VPX: **5** inserts a coin, **1**
-starts a game, **Left/Right Shift** are the flippers, **Enter** launches the ball, **Esc** leaves
-the table, **F12** opens VPX's in-game menu.
+### Saving
 
-**Saving.** Chrome and Edge write high scores, NVRAM and table settings back into the table
-folder you opened. **Firefox** and Safari cannot write to a folder: they read it through a
-file upload and offer each changed file as a download instead; save it into the table folder
-yourself to keep it. A table opened as a file keeps its changes only until the page is closed.
+- **Chrome and Edge** write high scores, NVRAM and table settings back into the table folder
+  you opened.
+- **Firefox** and Safari cannot write to a folder. They offer each changed file as a download
+  instead; save it into the table folder yourself to keep it.
+- **A table opened as a file** keeps its changes only until the page is closed.
+
 VPX's own settings are kept in every browser.
 
-No table is included. Tables and their media belong to their authors.
+### When something goes wrong
+
+VPX and PPUC write their log to the browser's console. The page takes the keyboard while a
+table runs, so open it from the menu:
+
+- **Firefox:** *Tools → Browser Tools → Web Developer Tools*, tab *Console*.
+- **Chrome and Edge:** *View → Developer → JavaScript Console*.
+
+Open it before loading the table, then load it: the start's messages are the useful ones.
+`Game name not found` for a PPUC table means PPUC was not on: reload past the cache (see
+*After an update*). Warnings about textures that are "not compressed" or "Corrupted file", and
+missing `ledcontrol.vbs` or `GlobalPlugIn.vbs`, are harmless.
 
 ## How it is built
 
@@ -96,9 +150,9 @@ The repository is meant to be `PPUC/vpinball-web`; the page is then
 `https://ppuc.github.io/vpinball-web/`.
 
 1. The pins must exist on GitHub: push ppuc first, so `PPUC_SHA` can be fetched.
-2. Create `PPUC/vpinball-web`, empty (no README, licence or `.gitignore`), and push `main`
-   to it. The first run builds VPX's web dependencies without a cache, which takes long; it
-   deploys nothing yet.
+2. Create `PPUC/vpinball-web` (with a licence file at most, which `main` is then rebased on),
+   and push `main` to it. The first run builds VPX's web dependencies without a cache,
+   which takes long; it deploys nothing yet.
 3. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 4. **Settings → Secrets and variables → Actions → Variables:** `DEPLOY_WASM_PAGES` = `true`.
 5. **Actions → vpinball-web → Run workflow** on `main` (or push again): this run deploys.
