@@ -1,0 +1,176 @@
+name: vpinball-web
+
+# Visual Pinball X's web version with PPUC's plugin linked in, built and
+# deployed to this repository's GitHub Pages the way vpinball deploys its own
+# (build-wasm and deploy-wasm in its .github/workflows/vpinball.yml).
+#
+# vpinball and ppuc are fetched with git at the revisions of pins.env
+# (tools/build.sh fetch). The weekly canary builds vpinball master and ppuc
+# main instead and deploys nothing: it says whether the pins can move.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      latest:
+        description: Build vpinball master and ppuc main instead of the pins (no deploy)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 4 * * 1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build VPX's web version with PPUC
+    runs-on: ubuntu-26.04
+    outputs:
+      deploy: ${{ steps.pins.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - id: pins
+        name: Pins
+        run: |
+          source pins.env
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.latest }}" = "true" ]; then
+            VPINBALL_SHA=$(git ls-remote "https://github.com/${VPINBALL_REPO}.git" refs/heads/master | cut -f1)
+            PPUC_SHA=$(git ls-remote "https://github.com/${PPUC_REPO}.git" refs/heads/main | cut -f1)
+            echo "Canary: vpinball master and ppuc main"
+            echo "canary=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "canary=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "PINS_VPINBALL_SHA=${VPINBALL_SHA}" >> "$GITHUB_ENV"
+          echo "PINS_PPUC_SHA=${PPUC_SHA}" >> "$GITHUB_ENV"
+          echo "vpinball=${VPINBALL_SHA}" >> "$GITHUB_OUTPUT"
+          echo "ppuc=${PPUC_SHA}" >> "$GITHUB_OUTPUT"
+          echo "vpinball ${VPINBALL_REPO} ${VPINBALL_SHA}"
+          echo "ppuc     ${PPUC_REPO} ${PPUC_SHA}"
+          # Deployed: the pins, from main, once Pages is set up (Settings ->
+          # Pages -> Source: GitHub Actions, and the repository variable
+          # DEPLOY_WASM_PAGES = true, as vpinball does it).
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "schedule" ] \
+             && [ "${{ inputs.latest }}" != "true" ] && [ "${{ github.ref_name }}" = "main" ] \
+             && [ "${{ vars.DEPLOY_WASM_PAGES }}" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch vpinball and ppuc
+        run: tools/build.sh fetch
+
+      - id: keys
+        name: Cache keys
+        run: |
+          echo "emscripten=$(tools/build.sh emscripten)" >> "$GITHUB_OUTPUT"
+          # vpinball's own key for its web dependencies: its config.sh and its
+          # wasm external.sh.
+          echo "external=$(cat work/vpinball/platforms/config.sh work/vpinball/platforms/wasm-wasm64/external.sh | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Emscripten ${{ steps.keys.outputs.emscripten }}
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-${{ runner.os }}-${{ steps.keys.outputs.emscripten }}
+
+      - name: Install Emscripten ${{ steps.keys.outputs.emscripten }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bison libx11-dev libgl1-mesa-dev libglu1-mesa-dev
+          if [ ! -x "${{ runner.temp }}/emsdk/emsdk" ]; then
+            git clone --depth 1 https://github.com/emscripten-core/emsdk.git "${{ runner.temp }}/emsdk"
+          fi
+          "${{ runner.temp }}/emsdk/emsdk" install ${{ steps.keys.outputs.emscripten }}
+          "${{ runner.temp }}/emsdk/emsdk" activate ${{ steps.keys.outputs.emscripten }}
+
+      # VPX's web dependencies (SDL, FFmpeg, PinMAME, ...), built by its
+      # platforms/wasm-wasm64/external.sh into the tree ppuc's build patches.
+      - name: Restore VPX's web dependencies
+        id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: work/ppuc/external/wasm-wasm64/vpinball/external
+          key: wasm-wasm64-Release-external-${{ steps.keys.outputs.emscripten }}-${{ steps.keys.outputs.external }}
+          # external.sh rebuilds only the dependencies that changed.
+          restore-keys: |
+            wasm-wasm64-Release-external-${{ steps.keys.outputs.emscripten }}-
+
+      # The log needs a sign-in to read; its error lines go into annotations,
+      # which the run's page and the public API show without one.
+      - name: Build
+        run: |
+          source "${{ runner.temp }}/emsdk/emsdk_env.sh" > /dev/null
+          set -o pipefail
+          if ! tools/build.sh build 2>&1 | tee build.log; then
+            TITLE="Build"
+            if [ "${{ steps.pins.outputs.canary }}" = "true" ]; then
+              TITLE="Canary build (vpinball master ${{ steps.pins.outputs.vpinball }}, ppuc main ${{ steps.pins.outputs.ppuc }})"
+            fi
+            grep -E "error:|Error [0-9]+|CMake Error|undefined symbol|FAILED|No such file|curl: |tar: |fatal: " build.log \
+              | head -20 | sed -e 's/%/%25/g' -e "s/^/::error title=${TITLE}::/"
+            tail -n 5 build.log | sed -e 's/%/%25/g' -e "s/^/::error title=${TITLE} (end of log)::/"
+            exit 1
+          fi
+
+      # Saved only after a successful build (a half-built cache would be an
+      # exact hit from then on), not from pull requests, and slimmed as
+      # vpinball slims its own.
+      - if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        name: Clean VPX's web dependencies
+        run: |
+          cd work/ppuc/external/wasm-wasm64/vpinball
+          find external -type d -name ".git" -exec rm -rf {} + 2>/dev/null || true
+          find external -name "*.tar.gz" -delete 2>/dev/null || true
+          find external \( -name "*.o" -o -name "*.obj" \) -delete 2>/dev/null || true
+      - if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        name: Save VPX's web dependencies
+        uses: actions/cache/save@v5
+        with:
+          path: work/ppuc/external/wasm-wasm64/vpinball/external
+          key: wasm-wasm64-Release-external-${{ steps.keys.outputs.emscripten }}-${{ steps.keys.outputs.external }}
+
+      - name: Stage the web folder
+        run: |
+          source "${{ runner.temp }}/emsdk/emsdk_env.sh" > /dev/null
+          tools/build.sh stage
+
+      - name: Upload the web folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: vpinball-web-ppuc
+          path: site
+          if-no-files-found: error
+
+      - if: steps.pins.outputs.canary == 'true'
+        name: Canary result
+        run: |
+          echo "::notice title=Canary::vpinball master ${{ steps.pins.outputs.vpinball }} and ppuc main ${{ steps.pins.outputs.ppuc }} build. To move the pins: tools/bump-pins.sh ${{ steps.pins.outputs.vpinball }} ${{ steps.pins.outputs.ppuc }}"
+
+      - if: steps.pins.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [ build ]
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

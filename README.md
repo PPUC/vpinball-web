@@ -1,0 +1,115 @@
+# Visual Pinball X in the browser, with PPUC
+
+[Visual Pinball X](https://github.com/vpinball/vpinball) runs in a web browser: the vpinball
+project builds a WebAssembly version of it and publishes it on GitHub Pages. This repository
+does the same, with the plugin of [PPUC](https://github.com/PPUC/ppuc) (Pinball Power-Up
+Controller) built in, so tables with a PPUC game play in the browser.
+
+VPX's web version loads no plugins at run time: every plugin is linked into it when it is
+built. A PPUC table therefore needs this build; VPX's own web page plays it without its PPUC
+game.
+
+This repository holds no source code of either project. Its CI fetches vpinball and ppuc with
+git at the revisions in [`pins.env`](pins.env) and builds them, as vpinball's own CI builds its
+web version.
+
+## Playing
+
+Open the page (`https://ppuc.github.io/vpinball-web/` once deployed) in **Chrome or Edge**.
+The first start downloads about 70 MB and reloads the page once; that reload switches on what
+the page needs for threads. Later starts come from the browser's cache.
+
+Then open a table:
+
+- **Open table folder** and pick the folder of the table: the `.vpx` with everything the author
+  publishes beside it, for a PPUC table its `ppuc` folder and `<table>.ppuc.yaml`, and its
+  `pupvideos`, `altsound` or `pinmame` folders if it has them.
+- Or **Open table file** with a `.vpx`, or a `.vpxz` or `.zip` of the whole table folder.
+
+Nothing is uploaded: the browser reads the files on your computer.
+
+PPUC is switched on by the table's own settings file beside the `.vpx` (`<table>.ini`), with
+`[Plugin.PPUC]` `Enable = 1`, as a PPUC table normally ships. If yours does not, add it, and
+`[Plugin.PUP]`, `[Plugin.AltSound]` and `[Plugin.B2S]` as the table needs, through **Edit
+settings (VPinballX.ini)**, which is there after a table has started once.
+
+**Saving.** Chrome and Edge write high scores, NVRAM and table settings back into the table
+folder you opened. **Firefox** and Safari cannot write to a folder: they read it through a
+file upload and offer each changed file as a download instead; save it into the table folder
+yourself to keep it. A table opened as a file keeps its changes only until the page is closed.
+VPX's own settings are kept in every browser.
+
+No table is included. Tables and their media belong to their authors.
+
+## How it is built
+
+[`tools/build.sh`](tools/build.sh):
+
+1. `fetch` clones vpinball (`VPINBALL_REPO` at `VPINBALL_SHA`, with its history, which VPX's
+   version number counts) and ppuc (`PPUC_REPO` at `PPUC_SHA`) into `work/`.
+2. `build` runs ppuc's `platforms/wasm/wasm64/build-vpinball.sh` with `VPINBALL_SOURCE_DIR`
+   pointing at that vpinball checkout. ppuc builds its plugin with Emscripten, copies VPX's
+   sources, applies its `vpinball-ppuc.patch` and configures VPX with its
+   `vpinball-ppuc.cmake`, which lists PPUC in `VPX_EXTRA_STATIC_PLUGINS`. VPX's own
+   `platforms/wasm-wasm64/external.sh` builds VPX's web dependencies.
+3. `stage` copies the web folder into `site/` as vpinball's CI stages its own, with
+   `index.html`, the licences and `build.json` (the revisions built).
+
+The patch adds `VPX_EXTRA_STATIC_PLUGINS`, a generic way to link plugins from outside VPX's
+tree into its web build. It is proposed to vpinball; once vpinball has it, ppuc drops the patch
+and nothing here changes.
+
+Emscripten is the version vpinball's CI installs (`tools/build.sh emscripten`); the fetch warns
+when ppuc's plugin pins another.
+
+To build locally, with emsdk at that version:
+
+```sh
+source <emsdk>/emsdk_env.sh
+tools/build.sh
+cd site && python3 -m http.server 8000   # http://localhost:8000/
+```
+
+The page needs `localhost` or `https://` for its service worker (`sw.js`), which adds the
+cross-origin isolation headers threads need; opening `index.html` as a file does not work.
+
+## CI and Pages
+
+[`.github/workflows/vpinball-web.yml`](.github/workflows/vpinball-web.yml) mirrors vpinball's
+`build-wasm` and `deploy-wasm`:
+
+- Emscripten is cached by version, VPX's web dependencies under vpinball's own key (a hash of
+  its `platforms/config.sh` and `platforms/wasm-wasm64/external.sh`), saved after a successful
+  build and not from pull requests.
+- Build errors become annotations, readable on the run's page without a sign-in.
+- The web folder is uploaded as the artifact `vpinball-web-ppuc` on every run.
+- A push to `main` deploys it to this repository's Pages when Pages is set up: **Settings →
+  Pages → Source: GitHub Actions**, and the repository variable `DEPLOY_WASM_PAGES` set to
+  `true` (**Settings → Secrets and variables → Actions → Variables**), as vpinball does it.
+
+## Setting up the repository on GitHub
+
+The repository is meant to be `PPUC/vpinball-web`; the page is then
+`https://ppuc.github.io/vpinball-web/`.
+
+1. The pins must exist on GitHub: push ppuc first, so `PPUC_SHA` can be fetched.
+2. Create `PPUC/vpinball-web`, empty (no README, licence or `.gitignore`), and push `main`
+   to it. The first run builds VPX's web dependencies without a cache, which takes long; it
+   deploys nothing yet.
+3. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+4. **Settings → Secrets and variables → Actions → Variables:** `DEPLOY_WASM_PAGES` = `true`.
+5. **Actions → vpinball-web → Run workflow** on `main` (or push again): this run deploys.
+
+## Moving the pins
+
+The pins move by hand, with a canary that says when they can:
+
+- Every Monday (and on **Run workflow** with *latest*), CI builds vpinball `master` and ppuc
+  `main` instead of the pins and deploys nothing. If it builds, a notice on the run gives the
+  command for that pair; if not, the annotations say what broke.
+- `tools/bump-pins.sh` (newest `master` and `main`) or `tools/bump-pins.sh <vpinball sha>
+  <ppuc sha>` writes the pins. Build, try a PPUC table, commit `pins.env` and push: that
+  deploys.
+
+A build only tells that it links. Whether a table still plays is checked by playing one, so
+the deployed page does not follow vpinball and ppuc automatically.
