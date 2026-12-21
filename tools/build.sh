@@ -11,9 +11,8 @@
 #
 # VPX's web build loads no plugins at run time, so PPUC has to be linked into
 # it. ppuc does that: build-vpinball.sh builds the plugin with Emscripten,
-# copies VPX's sources from VPINBALL_SOURCE_DIR, applies ppuc's
-# vpinball-ppuc.patch (VPX_EXTRA_STATIC_PLUGINS, proposed to vpinball) and
-# configures VPX with ppuc's vpinball-ppuc.cmake. VPX's web dependencies are
+# copies VPX's sources from VPINBALL_SOURCE_DIR and configures VPX with ppuc's
+# vpinball-ppuc.cmake, which fills VPX's VPX_EXTRA_STATIC_PLUGINS. VPX's web dependencies are
 # built by VPX's own platforms/wasm-wasm64/external.sh, into
 # <ppuc>/external/wasm-wasm64/vpinball/external.
 #

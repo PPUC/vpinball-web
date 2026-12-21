@@ -107,15 +107,14 @@ missing `ledcontrol.vbs` or `GlobalPlugIn.vbs`, are harmless.
    version number counts) and ppuc (`PPUC_REPO` at `PPUC_SHA`) into `work/`.
 2. `build` runs ppuc's `platforms/wasm/wasm64/build-vpinball.sh` with `VPINBALL_SOURCE_DIR`
    pointing at that vpinball checkout. ppuc builds its plugin with Emscripten, copies VPX's
-   sources, applies its `vpinball-ppuc.patch` and configures VPX with its
+   sources and configures VPX with its
    `vpinball-ppuc.cmake`, which lists PPUC in `VPX_EXTRA_STATIC_PLUGINS`. VPX's own
    `platforms/wasm-wasm64/external.sh` builds VPX's web dependencies.
 3. `stage` copies the web folder into `site/` as vpinball's CI stages its own, with
    `index.html`, the licences and `build.json` (the revisions built).
 
-The patch adds `VPX_EXTRA_STATIC_PLUGINS`, a generic way to link plugins from outside VPX's
-tree into its web build. It is proposed to vpinball; once vpinball has it, ppuc drops the patch
-and nothing here changes.
+`VPX_EXTRA_STATIC_PLUGINS` is VPX's generic way to link plugins from outside its tree into its
+web build (vpinball/vpinball#4721).
 
 Emscripten is the version vpinball's CI installs (`tools/build.sh emscripten`); the fetch warns
 when ppuc's plugin pins another.
