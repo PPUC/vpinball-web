@@ -85,6 +85,9 @@ git checkout made with the [config tool](https://github.com/PPUC/PPUC-Config-Too
 
 ### Playing a game
 
+When the folder holds one table or more, VPX may show them for you to pick from: **Left and
+Right Shift** go through them, **Enter** starts one.
+
 The table starts in attract mode. Keys as in VPX:
 
 - **5** inserts a coin, **1** starts a game.
@@ -130,10 +133,14 @@ missing `ledcontrol.vbs` or `GlobalPlugIn.vbs`, are harmless.
    `vpinball-ppuc.cmake`, which lists PPUC in `VPX_EXTRA_STATIC_PLUGINS`. VPX's own
    `platforms/wasm-wasm64/external.sh` builds VPX's web dependencies.
 3. `stage` copies the web folder into `site/` as vpinball's CI stages its own, with
-   `index.html`, the licences and `build.json` (the revisions built). It adds
-   [`web/ppuc-rules.js`](web/ppuc-rules.js) to VPX's page, which takes a PPUC game's rules from a
-   project folder. The script uses functions of VPX's page (`importFiles()` among them); when a
-   new vpinball no longer has them it does nothing and says so in the console.
+   `index.html`, the licences and `build.json` (the revisions built). It adds two scripts to
+   VPX's page:
+   - [`web/ppuc-enable.js`](web/ppuc-enable.js) switches PPUC on. VPX leaves plugins from outside
+     its tree off by default. A value already set in `VPinballX.ini` stays.
+   - [`web/ppuc-rules.js`](web/ppuc-rules.js) takes a PPUC game's rules from a project folder.
+
+   They use functions of VPX's page (`startPlayer()` and `importFiles()` among them); when a new
+   vpinball no longer has them they do nothing and say so in the console.
 
 `VPX_EXTRA_STATIC_PLUGINS` is VPX's generic way to link plugins from outside its tree into its
 web build (vpinball/vpinball#4721).
