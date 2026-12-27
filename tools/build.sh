@@ -111,8 +111,10 @@ do_build() {
 do_stage() {
    rm -rf "${SITE}"
    mkdir -p "${SITE}"
-   # What VPX's own CI stages (build-wasm in its .github/workflows/vpinball.yml).
-   cp "${VPX_BUILD}"/vpinball.{html,js,wasm,data} "${VPX_BUILD}"/{favicon,vpinball-logo}.png \
+   # What VPX's own CI stages (build-wasm in its .github/workflows/vpinball.yml). The logo's files
+   # by pattern: one PNG once, four WebP since vpinball 53174468b.
+   cp "${VPX_BUILD}"/vpinball.{html,js,wasm,data} "${VPX_BUILD}/favicon.png" \
+      "${VPX_BUILD}"/vpinball-logo* \
       "${VPX_BUILD}"/{sw,monaco-editor}.js \
       "${VPX_BUILD}"/{blankTable,strippedTable,exampleTable,lightSeqTable}.zip "${SITE}/"
    cp -r "${VPX_BUILD}/monaco" "${SITE}/"
