@@ -79,6 +79,8 @@ git checkout made with the [config tool](https://github.com/PPUC/PPUC-Config-Too
   export the table again after changing those.
 - **Chrome and Edge** look for changed rules every two seconds while the page is open; the next
   start of the table plays them. Firefox reads the project once, when you pick it.
+- **After leaving a table** the page loads again: **PPUC rules again** takes the same folder
+  without choosing it (Chrome and Edge).
 - The console says which rules are in use (`PPUC rules: ...`).
 
 ### Playing a game

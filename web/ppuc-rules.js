@@ -252,6 +252,7 @@
    async function use(next) {
       const project = await readProject(next);
       source = next;
+      again.remove();
       const gameName = project.machine || next.name;
       button.textContent = `PPUC rules: ${gameName}`;
       setStatus(`Rules from ${next.name} (${project.variants.map(v => v.title || v.folder).join(', ')}). Now open the table.`);
@@ -269,7 +270,9 @@
          return;
       }
       try {
-         await use(await folderSource(await showDirectoryPicker({ id: 'ppuc-project', mode: 'read' })));
+         const handle = await showDirectoryPicker({ id: 'ppuc-project', mode: 'read' });
+         await use(await folderSource(handle));
+         remember(handle);
       } catch (e) {
          failed(e);
       }
@@ -281,6 +284,42 @@
          failed(e);
       }
    };
+
+   // The page loads again after a table is left. The folder chosen last is remembered in the
+   // browser, so that playing on takes one click (the browser asks before it is read again).
+   const store = (mode, act) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('ppuc-rules', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('folder');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+         const request = act(open.result.transaction('folder', mode).objectStore('folder'));
+         request.onsuccess = () => resolve(request.result);
+         request.onerror = () => reject(request.error);
+      };
+   });
+   const remember = (handle) => store('readwrite', s => s.put(handle, 'last'))
+      .catch(e => console.warn('PPUC rules: the folder is not remembered:', e.message));
+   const again = document.createElement('button');
+   again.id = 'ppucAgain';
+   again.style.cssText = button.style.cssText;
+   async function offerAgain() {
+      const handle = await store('readonly', s => s.get('last'));
+      if (!handle || source)
+         return;
+      again.textContent = `PPUC rules again: ${handle.name}`;
+      again.title = 'Take the rules from the project folder chosen last.';
+      again.onclick = async () => {
+         try {
+            if (await handle.requestPermission({ mode: 'read' }) !== 'granted')
+               return;
+            await use(await folderSource(handle));
+         } catch (e) {
+            failed(e);
+         }
+      };
+      button.before(again);
+   }
+   offerAgain().catch(e => console.warn('PPUC rules:', e.message));
 
    // For tests, and for other sources of a project.
    window.ppucRules = { use, folderSource, readProject, rulesFor };
