@@ -11,7 +11,7 @@ VPX's web version loads no plugins at run time: every plugin is linked into it w
 built. A PPUC table therefore needs this build; VPX's own web page plays it without its PPUC
 game.
 
-This repository holds no source code of either project. Its CI fetches vpinball and ppuc with
+This repository holds no source code of either project, only a small script added to the page. Its CI fetches vpinball and ppuc with
 git at the revisions in [`pins.env`](pins.env) and builds them, as vpinball's own CI builds its
 web version.
 
@@ -64,6 +64,23 @@ Nothing is uploaded: the browser reads the files on your computer. It holds them
 while the table runs, PUP videos included, so a table with many videos needs a lot of free
 memory.
 
+### Rules from a config tool project
+
+For working on a PPUC game's rules: the table comes from its folder, the rules from the project (a
+git checkout made with the [config tool](https://github.com/PPUC/PPUC-Config-Tool)).
+
+1. **PPUC rules from a project…**: pick the project's folder, or the folder it is in.
+2. Open the table as above. The rules of the variant whose game is in the table's `ppuc` folder
+   replace the table's.
+
+- **Both folders stay as they are**: the rules are replaced in the browser's memory. Nothing is
+  uploaded.
+- **Only the rules** come from the project. Wiring, scoreboard and media are the table's, so
+  export the table again after changing those.
+- **Chrome and Edge** look for changed rules every two seconds while the page is open; the next
+  start of the table plays them. Firefox reads the project once, when you pick it.
+- The console says which rules are in use (`PPUC rules: ...`).
+
 ### Playing a game
 
 The table starts in attract mode. Keys as in VPX:
@@ -111,7 +128,10 @@ missing `ledcontrol.vbs` or `GlobalPlugIn.vbs`, are harmless.
    `vpinball-ppuc.cmake`, which lists PPUC in `VPX_EXTRA_STATIC_PLUGINS`. VPX's own
    `platforms/wasm-wasm64/external.sh` builds VPX's web dependencies.
 3. `stage` copies the web folder into `site/` as vpinball's CI stages its own, with
-   `index.html`, the licences and `build.json` (the revisions built).
+   `index.html`, the licences and `build.json` (the revisions built). It adds
+   [`web/ppuc-rules.js`](web/ppuc-rules.js) to VPX's page, which takes a PPUC game's rules from a
+   project folder. The script uses functions of VPX's page (`importFiles()` among them); when a
+   new vpinball no longer has them it does nothing and says so in the console.
 
 `VPX_EXTRA_STATIC_PLUGINS` is VPX's generic way to link plugins from outside its tree into its
 web build (vpinball/vpinball#4721).

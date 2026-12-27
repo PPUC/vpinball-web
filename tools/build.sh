@@ -118,6 +118,10 @@ do_stage() {
       "${VPX_BUILD}"/{sw,monaco-editor}.js \
       "${VPX_BUILD}"/{blankTable,strippedTable,exampleTable,lightSeqTable}.zip "${SITE}/"
    cp -r "${VPX_BUILD}/monaco" "${SITE}/"
+   # PPUC's addition to VPX's page: rules from a project folder (web/ppuc-rules.js).
+   cp "${ROOT}/web/ppuc-rules.js" "${SITE}/"
+   perl -0pi -e 's{</body>}{<script src="ppuc-rules.js"></script></body>}' "${SITE}/vpinball.html"
+   grep -q 'ppuc-rules.js' "${SITE}/vpinball.html"
    cp "${SITE}/vpinball.html" "${SITE}/index.html"
    cp "${VPINBALL_DIR}/LICENSE" "${SITE}/LICENSE-vpinball"
    cp "${PPUC_DIR}/LICENSE" "${SITE}/LICENSE-ppuc"
